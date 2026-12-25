@@ -1,0 +1,22 @@
+# Secrets & local environment
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+
+# Runtime artifacts
+.xray_tmp/
+.artifacts/
+*.png
+*.log
+# 忽略当前项目中的 SSH 密钥
+deploy_key
+deploy_key.pub

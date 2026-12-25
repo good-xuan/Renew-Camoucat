@@ -1,0 +1,17 @@
+name: Discord Login
+
+on:
+  schedule:
+    - cron: "0 22 */7 * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  run:
+    uses: ./.github/workflows/_run-task.yml
+    with:
+      site: discord
+      login_url: ${{ vars.DISCORD_LOGIN_URL }}
+    secrets: inherit

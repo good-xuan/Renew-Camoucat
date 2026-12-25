@@ -1,0 +1,16 @@
+name: KataBump Renew
+
+on:
+  schedule:
+    - cron: "30 22 */2 * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  run:
+    uses: ./.github/workflows/_run-task.yml
+    with:
+      site: katabump
+    secrets: inherit

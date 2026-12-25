@@ -1,0 +1,44 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: 安装检查依赖
+        run: pip install ruff pyyaml requests
+
+      - name: Ruff 静态检查
+        run: ruff check .
+
+      - name: Python 语法检查
+        run: python3 -m py_compile scripts/*.py *.py tests/*.py
+
+      - name: Shell 语法检查
+        run: bash -n run_local.sh
+
+      - name: 工作流 YAML 校验
+        run: |
+          python3 - << 'EOF'
+          import pathlib, yaml
+          for p in sorted(pathlib.Path(".github/workflows").glob("*.yml")):
+              yaml.safe_load(p.read_text(encoding="utf-8"))
+          EOF
+
+      - name: 单元测试
+        run: python3 -m unittest discover -s tests -v

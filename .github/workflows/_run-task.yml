@@ -1,0 +1,114 @@
+name: Run Site Task (Reusable)
+
+on:
+  workflow_call:
+    inputs:
+      site:
+        description: "站点脚本名（不含 .py）"
+        required: true
+        type: string
+      login_url:
+        description: "可选自定义登录地址"
+        required: false
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    concurrency:
+      group: renew-${{ inputs.site }}
+      cancel-in-progress: true
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: 缓存 Camoucat 浏览器
+        id: camoucat-cache
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/camoucat
+          key: camoucat-${{ runner.os }}-${{ hashFiles('requirements.txt') }}
+          restore-keys: |
+            camoucat-${{ runner.os }}-
+
+      - name: 安装依赖与 Camoucat 浏览器
+        env:
+          CACHE_HIT: ${{ steps.camoucat-cache.outputs.cache-hit }}
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends xvfb libgl1-mesa-dri libgtk-3-0 libdbus-glib-1-2 libasound2t64
+          pip install -r requirements.txt
+          if [ "${CACHE_HIT}" != "true" ]; then
+            python3 -m camoucat fetch
+          fi
+
+      - name: 启动 Xray 本地代理（可选）
+        env:
+          SITE: ${{ inputs.site }}
+          GLOBAL_NODE_LINK: ${{ secrets.NODE_LINK }}
+          BOTHOSTING_NODE_LINK: ${{ secrets.BOTHOSTING_NODE_LINK }}
+          DISCORD_NODE_LINK: ${{ secrets.DISCORD_NODE_LINK }}
+          KATABUMP_NODE_LINK: ${{ secrets.KATABUMP_NODE_LINK }}
+          LUNES_NODE_LINK: ${{ secrets.LUNES_NODE_LINK }}
+          WISPBYTE_NODE_LINK: ${{ secrets.WISPBYTE_NODE_LINK }}
+          XRAY_VERSION: ${{ vars.XRAY_VERSION }}
+        run: |
+          key="$(echo "${SITE}" | tr '[:lower:]' '[:upper:]')_NODE_LINK"
+          export NODE_LINK="${!key:-$GLOBAL_NODE_LINK}"
+          python3 scripts/start_xray_proxy.py
+
+      - name: 运行 ${{ inputs.site }}.py
+        env:
+          WISPBYTE_EMAIL: ${{ secrets.WISPBYTE_EMAIL }}
+          WISPBYTE_PASSWORD: ${{ secrets.WISPBYTE_PASSWORD }}
+          BOTHOSTING_EMAIL: ${{ secrets.BOTHOSTING_EMAIL }}
+          BOTHOSTING_PASSWORD: ${{ secrets.BOTHOSTING_PASSWORD }}
+          DISCORD_EMAIL: ${{ secrets.DISCORD_EMAIL }}
+          DISCORD_PASSWORD: ${{ secrets.DISCORD_PASSWORD }}
+          DISCORD_LOGIN_URL: ${{ inputs.login_url }}
+          KATABUMP_EMAIL: ${{ secrets.KATABUMP_EMAIL }}
+          KATABUMP_PASSWORD: ${{ secrets.KATABUMP_PASSWORD }}
+          LUNES_EMAIL: ${{ secrets.LUNES_EMAIL }}
+          LUNES_PASSWORD: ${{ secrets.LUNES_PASSWORD }}
+          LUNES_LOGIN_URL: ${{ inputs.login_url }}
+          TG_BOT_TOKEN: ${{ secrets.TG_BOT_TOKEN }}
+          TG_CHAT_ID: ${{ secrets.TG_CHAT_ID }}
+          IS_PROXY: ${{ env.IS_PROXY || 'false' }}
+          PROXY_SERVER: ${{ env.PROXY_SERVER }}
+          PRINT_EXIT_IP: ${{ vars.PRINT_EXIT_IP }}
+          CAMOUCAT_HEADLESS: ${{ vars.CAMOUCAT_HEADLESS }}
+          CAMOUCAT_GEOIP: ${{ vars.CAMOUCAT_GEOIP }}
+          CAMOUCAT_HUMANIZE: ${{ vars.CAMOUCAT_HUMANIZE }}
+          CAMOUCAT_OS: ${{ vars.CAMOUCAT_OS }}
+          TG_USE_PROXY: ${{ vars.TG_USE_PROXY }}
+          LOG_LEVEL: ${{ vars.LOG_LEVEL }}
+          TG_NOTIFY_ON_SKIP: ${{ vars.TG_NOTIFY_ON_SKIP }}
+          TASK_MAX_RETRIES: ${{ vars.TASK_MAX_RETRIES }}
+        run: python3 "${{ inputs.site }}.py"
+
+      - name: 停止 Xray 并清理临时文件
+        if: always()
+        run: |
+          if [ -f .xray_tmp/xray.pid ]; then
+            kill "$(cat .xray_tmp/xray.pid)" 2>/dev/null || true
+          fi
+          rm -rf .xray_tmp
+
+      - name: 上传调试截图（仅失败时）
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ inputs.site }}-screenshots
+          path: .artifacts/*.png
+          retention-days: 7
+          if-no-files-found: ignore

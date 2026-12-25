@@ -1,0 +1,17 @@
+name: Lunes Betadash Keep-Alive
+
+on:
+  schedule:
+    - cron: "50 22 */7 * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  run:
+    uses: ./.github/workflows/_run-task.yml
+    with:
+      site: lunes
+      login_url: ${{ vars.LUNES_LOGIN_URL || 'https://betadash.lunes.host/login' }}
+    secrets: inherit

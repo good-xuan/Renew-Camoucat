@@ -1,0 +1,16 @@
+name: Bot-hosting Renew
+
+on:
+  schedule:
+    - cron: "35 21 */3 * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  run:
+    uses: ./.github/workflows/_run-task.yml
+    with:
+      site: bothosting
+    secrets: inherit

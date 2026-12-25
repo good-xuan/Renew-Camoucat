@@ -1,0 +1,2 @@
+camoucat[geoip]>=0.5.12,<1
+requests>=2.32,<3
